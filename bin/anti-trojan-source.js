@@ -24,7 +24,7 @@ const cli = meow(
 
 	Options
 	  --help                  Show help
-	  --files, -f             File pattern of files to check.
+	  --files, --file, -f     File pattern of files to check.
 	  --verbose, -v           Show detailed information about detected characters
 	  --json, -j              Output results in JSON format
 	  --extended              Also flag homoglyphs and extra invisible letters (low severity)
@@ -42,7 +42,7 @@ const cli = meow(
     flags: {
       files: {
         type: 'string',
-        alias: 'f'
+        alias: ['f', 'file']
       },
       verbose: {
         type: 'boolean',
