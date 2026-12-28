@@ -1,7 +1,8 @@
 import { spawnSync } from 'child_process'
 import path from 'path'
+import { fileURLToPath } from 'url'
 
-const __dirname = new URL('.', import.meta.url).pathname
+const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const repoRoot = path.join(__dirname, '..')
 const bin = path.join(repoRoot, 'bin', 'anti-trojan-source.js')
 
