@@ -134,6 +134,8 @@ The following command will detect all files that contain confusable unicode char
 npx anti-trojan-source --files='src/**/*.js'
 ```
 
+`--file` and `-f` are accepted as aliases of `--files`.
+
 If it doesn't find anything it will return with a 0 exit code and print to stdout:
 
 ```
