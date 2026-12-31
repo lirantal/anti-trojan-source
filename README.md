@@ -111,6 +111,7 @@ Table of Contents
   - [Verbose output mode](#verbose-output-mode)
   - [JSON output mode](#json-output-mode)
   - [Extended scan (--extended / --all)](#extended-scan---extended--all)
+  - [How to triage findings](#how-to-triage-findings)
 - [Use as an eslint plugin](#use-as-an-eslint-plugin)
 - [Use as a library](#use-as-a-library)
   - [Simple boolean check](#simple-boolean-check)
@@ -147,7 +148,7 @@ Use exclusions for files you intend to skip entirely, such as a document that de
 If it doesn't find anything it will return with a 0 exit code and print to stdout:
 
 ```
-[✓] No confusable characters detected
+✓ No matching Unicode characters found
 ```
 
 ## Detect confusable characters using file paths
@@ -159,12 +160,14 @@ npx anti-trojan-source '/src/index.js' '/src/helper.js'
 If it found any matching confusable unicode characters, it will return with an exit code of 1 and print to stderr:
 
 ```
-[x] Detected cases of confusable characters in the following files:
-|
- - /src/index.js
- - /src/helper.js
-Note: For backward compatibility, `hasTrojanSource({...})` is still exported as an alias to `hasConfusables({...})`. It is deprecated and will be removed in a future major version. Prefer `hasConfusables` going forward.
+Unicode findings for review
 
+  (1 finding) ❌  /src/index.js
+  (2 findings) ❌  /src/helper.js
+
+Rerun with --verbose for code points and locations. Review each match in context.
+
+└─ 3 findings found across 2 files
 ```
 
 ## Detect confusable characters by piping input
@@ -183,34 +186,32 @@ Use the `--verbose` (or `-v`) flag to get detailed information about each detect
 npx anti-trojan-source --files='src/**/*.js' --verbose
 ```
 
-Example output:
+Excerpt from a verbose scan:
 
 ```
-[x] Detected cases of trojan source in the following files:
-| 
- - src/utils.js
-
-   Line 12:34 - U+200B ZERO WIDTH SPACE [Cf (Format)]
-   Snippet: const value = getUserInput()
-   Line 45:10 - U+202E RIGHT-TO-LEFT OVERRIDE [Cf (Format)]
-   Snippet: if (isAdmin) { // Check permissions
+┌─ File: src/utils.js
+│  [HIGH] Default scan matches
+│  Line 12:34  >  [HIGH]  U+200B  ZERO WIDTH SPACE
 ```
-
-This mode is particularly useful for:
-- **Code reviews**: Quickly identify where invisible characters are located
-- **Debugging**: Understand which specific characters are causing issues
-- **Security audits**: Get detailed reports of all suspicious characters
 
 ## Extended scan (`--extended` / `--all`)
 
 By default, the tool only reports **high**-severity matches: all Cf/Cc (except TAB/LF/CR) plus the core explicit list in [`src/constants.js`](src/constants.js). To also flag a **curated** set of ASCII-lookalike homoglyphs and a few extra invisible letters (see [`src/extended-blocklist.js`](src/extended-blocklist.js)), pass **`--extended`** or **`--all`**. Those findings are labeled **`severity`: `"low"`** in JSON and in verbose CLI output (still exit code **1** when any finding is present).
 
-Low-severity hits can appear in legitimate localized text; treat them as **review prompts**, not automatic malice.
-
 ```bash
 npx anti-trojan-source --files='src/**/*.js' --extended
 npx anti-trojan-source --files='src/**/*.js' --extended --verbose
 ```
+
+## How to triage findings
+
+A finding means a character matched a scanner rule. Its severity describes the rule it matched. Deciding whether the character poses a security risk requires looking at how it is used.
+
+1. **Locate the match.** Rerun the scan on the flagged file with `--verbose` and the same scan flags, including `--extended` if you used it. Check the code point, line, and column, then read the surrounding source.
+2. **Check whether the character belongs there.** Localized text, intentional test fixtures, and emoji can contain characters the scanner flags. For example, U+FE0F requests emoji presentation and is a `high` match in the default scan. Files marked `[extended only]` contain only opt-in `low` matches, such as ordinary non-Latin letters that resemble ASCII. Prioritize unexpected characters in identifiers, configuration values, or strings used for comparisons. Review bidirectional formatting wherever it changes how source is displayed.
+3. **Report a specific concern.** If you can explain how an unexpected character affects readability or behavior, share the scanned commit, file, line and column, code point, and relevant context with the maintainers. A file count alone is insufficient to assess a security report. Use the project's security reporting process if the evidence suggests a vulnerability.
+
+Detailed API results and `--json` use `high` for default scan matches and `low` for extended-only matches. The verbose CLI also marks certain bidirectional format characters as `[CRITICAL]` to help prioritize review. Any finding produces exit code `1`, including when every match comes from the extended blocklist.
 
 ## JSON output mode
 
@@ -268,6 +269,8 @@ console.log(isDangerous) // true or false
 
 `hasConfusables` returns a boolean when called without the `detailed` option.
 
+`hasTrojanSource` is a deprecated alias for `hasConfusables` and is scheduled for removal in a future major version. Use `hasConfusables` in new code.
+
 ## Detailed findings
 
 Get comprehensive information about detected characters including their location, names, and categories:
@@ -304,6 +307,8 @@ Each finding includes:
 - **category**: Unicode category, `Confusable`, `Variation Selector`, or `Extended blocklist` (when `severity` is `low`)
 - **severity**: `"high"` (default scan: Cf/Cc + core explicit list) or `"low"` (extended blocklist only, when `extended: true`)
 - **snippet**: Context from the line (up to 80 characters)
+
+See [How to triage findings](#how-to-triage-findings) for guidance on interpreting severity and reporting matches.
 
 The package also exports **`extendedConfusableChars`** if you need to introspect the opt-in list.
 

@@ -117,6 +117,23 @@ describe('formatter module', () => {
   })
 
   describe('formatMinimal', () => {
+    test('labels a file with only extended matches even when another file has a default match', () => {
+      const results = [
+        { file: 'localized.txt', findings: [{ codePoint: 'U+0440', severity: 'low' }] },
+        {
+          file: 'mixed.txt',
+          findings: [
+            { codePoint: 'U+0440', severity: 'low' },
+            { codePoint: 'U+FE0F', severity: 'high' }
+          ]
+        }
+      ]
+
+      const lines = formatMinimal(results, calculateStats(results, 2)).split('\n')
+      expect(lines.find((line) => line.includes('localized.txt'))).toContain('[extended only]')
+      expect(lines.find((line) => line.includes('mixed.txt'))).not.toContain('[extended only]')
+    })
+
     test('formats minimal output with critical and warning issues', () => {
       const results = [
         {
@@ -141,12 +158,12 @@ describe('formatter module', () => {
       const output = formatMinimal(results, stats)
 
       expect(output).toContain('Anti-Trojan Source Scanner')
-      expect(output).toContain('Security Issues Found')
-      expect(output).toContain('(1 issue) ❌')
+      expect(output).toContain('Unicode findings for review')
+      expect(output).toContain('(1 finding) ❌')
       expect(output).toContain('test1.js')
       expect(output).toContain('test2.js')
-      expect(output).toContain('Run with --verbose for detailed information')
-      expect(output).toContain('2 issues found across 2 files')
+      expect(output).toContain('Rerun with --verbose for code points and locations')
+      expect(output).toContain('2 findings found across 2 files')
     })
 
     test('formats minimal output with multiple issues per file', () => {
@@ -172,8 +189,8 @@ describe('formatter module', () => {
 
       const output = formatMinimal(results, stats)
 
-      expect(output).toContain('(3 issues) ❌')
-      expect(output).toContain('3 issues found across 1 file')
+      expect(output).toContain('(3 findings) ❌')
+      expect(output).toContain('3 findings found across 1 file')
     })
 
     test('uses correct singular/plural forms', () => {
@@ -195,8 +212,8 @@ describe('formatter module', () => {
 
       const output = formatMinimal(results, stats)
 
-      expect(output).toContain('(1 issue) ❌')
-      expect(output).toContain('1 issue found across 1 file')
+      expect(output).toContain('(1 finding) ❌')
+      expect(output).toContain('1 finding found across 1 file')
     })
 
     test('includes box drawing characters', () => {
@@ -258,22 +275,22 @@ describe('formatter module', () => {
 
       expect(output).toContain('Anti-Trojan Source Security Scanner')
       expect(output).toContain('Scanning 1 files')
-      expect(output).toContain('Bidirectional Text Attack Detected')
+      expect(output).toContain('Bidirectional formatting characters')
       expect(output).toContain('[CRITICAL]')
       expect(output).toContain('Line 2:25')
       expect(output).toContain('U+202E')
       expect(output).toContain('RIGHT-TO-LEFT OVERRIDE')
       expect(output).toContain('Cf (Format)')
-      expect(output).toContain('Can reverse the meaning of code')
-      expect(output).toContain('^ invisible character here')
+      expect(output).toContain('Can change the displayed order of source text')
+      expect(output).toContain('^ reported column')
       expect(output).toContain('SCAN SUMMARY')
       expect(output).toContain('Files Scanned:      1')
-      expect(output).toContain('Total Issues:       1')
+      expect(output).toContain('Total findings:      1')
       expect(output).toContain('Critical (bidi):    1')
       expect(output).toContain('High:               0')
       expect(output).toContain('Low (extended):     0')
-      expect(output).toContain('Security issues detected')
-      expect(output).toContain('[FAILED]')
+      expect(output).toContain('Review each Unicode match in context')
+      expect(output).toContain('[REVIEW]')
     })
 
     test('formats verbose output with warning issues', () => {
@@ -304,7 +321,7 @@ describe('formatter module', () => {
 
       const output = formatVerbose(results, stats)
 
-      expect(output).toContain('Confusable / Trojan Source Related Characters')
+      expect(output).toContain('Default scan matches')
       expect(output).toContain('[HIGH]')
       expect(output).toContain('U+00A0')
       expect(output).toContain('NO-BREAK SPACE')
@@ -350,7 +367,7 @@ describe('formatter module', () => {
 
       expect(output).toContain('Line 1:10')
       expect(output).toContain('Line 2:15')
-      expect(output).toContain('2 issues found')
+      expect(output).toContain('2 findings found')
     })
 
     test('formats multiple files', () => {
@@ -396,7 +413,7 @@ describe('formatter module', () => {
 
       expect(output).toContain('test1.js')
       expect(output).toContain('test2.js')
-      expect(output).toContain('Files with Issues:  2')
+      expect(output).toContain('Files with findings: 2')
     })
 
     test('includes all box drawing elements', () => {
@@ -444,7 +461,7 @@ describe('formatter module', () => {
       const output = formatSuccess(stats, false)
 
       expect(output).toContain('Anti-Trojan Source Scanner')
-      expect(output).toContain('No security issues detected')
+      expect(output).toContain('No matching Unicode characters found')
       expect(output).toContain('5 files scanned successfully')
     })
 
@@ -455,12 +472,12 @@ describe('formatter module', () => {
 
       expect(output).toContain('Anti-Trojan Source Security Scanner')
       expect(output).toContain('Scanning 3 files')
-      expect(output).toContain('No security issues detected')
+      expect(output).toContain('No matching Unicode characters found')
       expect(output).toContain('[PASSED]')
       expect(output).toContain('SCAN SUMMARY')
       expect(output).toContain('Files Scanned:      3')
-      expect(output).toContain('Files with Issues:  0')
-      expect(output).toContain('Total Issues:       0')
+      expect(output).toContain('Files with findings: 0')
+      expect(output).toContain('Total findings:      0')
     })
 
     test('uses correct singular form for 1 file', () => {

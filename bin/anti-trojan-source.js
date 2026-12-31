@@ -149,23 +149,21 @@ function handleStdin() {
           if (cli.flags.json) {
             console.log(JSON.stringify({ findings }, null, 2))
           } else {
-            console.error(
-              '[\u001B[31mx\u001B[39m] Detected cases of trojan source for input passed to STDIN:'
-            )
+            console.error('Unicode findings for review in standard input')
             findings.forEach((finding) => {
               console.error(
                 `Line ${finding.line}:${finding.column} - ${finding.codePoint} ${finding.name} [${finding.severity}] [${finding.category}]`
               )
               console.error(`Snippet: ${finding.snippet}`)
             })
+            console.error('Review each Unicode match in context.')
           }
           process.exit(1)
         }
       } else {
         if (hasConfusables({ sourceText: stdinBuffer, extended: extendedScan })) {
-          console.error(
-            '[\u001B[31mx\u001B[39m] Detected cases of trojan source for input passed to STDIN'
-          )
+          console.error('Unicode findings for review in standard input')
+          console.error('Rerun with --verbose for code points and locations.')
           process.exit(1)
         }
       }

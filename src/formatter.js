@@ -81,8 +81,8 @@ function getRiskDescription(codePointStr) {
   const codePoint = parseInt(codePointStr.replace('U+', ''), 16)
 
   const riskMap = {
-    0x202e: 'Can reverse the meaning of code',
-    0x202d: 'Can reverse the meaning of code',
+    0x202e: 'Can change the displayed order of source text',
+    0x202d: 'Can change the displayed order of source text',
     0x2066: 'Can manipulate text direction',
     0x2067: 'Can manipulate text direction',
     0x2068: 'Can manipulate text direction',
@@ -195,7 +195,7 @@ function createPositionIndicator(column, snippet) {
   // The column is 1-indexed, and we need to account for the "│ " prefix
   const position = column - 1
   const spaces = ' '.repeat(position)
-  return `${BOX.VERTICAL} ${spaces}^ invisible character here`
+  return `${BOX.VERTICAL} ${spaces}^ reported column`
 }
 
 /**
@@ -212,28 +212,34 @@ export function formatMinimal(results, stats) {
   output.push('')
 
   // Main message
-  output.push(colorize('Security Issues Found:', COLORS.BOLD))
+  output.push(colorize('Unicode findings for review', COLORS.BOLD))
   output.push('')
 
-  // List files with issue counts
+  // List files with finding counts
   results.forEach((result) => {
-    const issueCount = result.findings ? result.findings.length : 1
+    const findingCount = result.findings ? result.findings.length : 1
     const findings = result.findings || []
     const hasCritical = findings.some((f) => isCritical(f.codePoint))
     const hasHigh = findings.some((f) => !isLowSeverityFinding(f))
     const icon = hasCritical || hasHigh ? '❌' : '⚠️'
-    const issueText = `(${issueCount} issue${issueCount !== 1 ? 's' : ''})`
+    const findingText = `(${findingCount} finding${findingCount !== 1 ? 's' : ''})`
     const filePath = colorize(result.file, COLORS.CYAN)
+    const extendedLabel = findings.length > 0 && !hasCritical && !hasHigh ? ' [extended only]' : ''
 
-    output.push(`  ${issueText} ${icon}  ${filePath}`)
+    output.push(`  ${findingText} ${icon}  ${filePath}${extendedLabel}`)
   })
 
   output.push('')
-  output.push(colorize('Run with --verbose for detailed information.', COLORS.GRAY))
+  output.push(
+    colorize(
+      'Rerun with --verbose for code points and locations. Review each match in context.',
+      COLORS.GRAY
+    )
+  )
   output.push('')
 
   // Footer
-  const footerText = `${stats.totalIssues} issue${
+  const footerText = `${stats.totalIssues} finding${
     stats.totalIssues !== 1 ? 's' : ''
   } found across ${stats.filesWithIssues} file${stats.filesWithIssues !== 1 ? 's' : ''}`
   output.push(`${BOX.BOTTOM_LEFT}${BOX.HORIZONTAL} ${footerText}`)
@@ -264,19 +270,18 @@ export function formatVerbose(results, stats) {
 
     const hasCritical = result.findings.some((f) => isCritical(f.codePoint))
     const hasHigh = result.findings.some((f) => !isLowSeverityFinding(f))
-    const onlyLow = result.findings.every((f) => isLowSeverityFinding(f))
 
     let fileBannerLabel
     let fileBannerText
     if (hasCritical) {
       fileBannerLabel = colorize('[CRITICAL]', COLORS.RED + COLORS.BOLD)
-      fileBannerText = 'Bidirectional Text Attack Detected'
+      fileBannerText = 'Bidirectional formatting characters'
     } else if (hasHigh) {
       fileBannerLabel = colorize('[HIGH]', COLORS.RED + COLORS.BOLD)
-      fileBannerText = 'Confusable / Trojan Source Related Characters'
+      fileBannerText = 'Default scan matches'
     } else {
       fileBannerLabel = colorize('[LOW]', COLORS.YELLOW + COLORS.BOLD)
-      fileBannerText = onlyLow ? 'Extended Blocklist (Homoglyphs / Invisibles)' : 'Issues Detected'
+      fileBannerText = 'Extended blocklist matches only'
     }
 
     output.push(`${BOX.VERTICAL}  ${fileBannerLabel} ${fileBannerText}`)
@@ -306,7 +311,7 @@ export function formatVerbose(results, stats) {
       output.push(`${BOX.VERTICAL}  ${colorize('Category:', COLORS.GRAY)} ${finding.category}`)
       const risk =
         finding.severity === 'low'
-          ? 'Extended blocklist: ASCII lookalike or extra invisible; noisier signal—verify intent'
+          ? 'ASCII lookalike or additional invisible character. It may be intentional.'
           : getRiskDescription(finding.codePoint)
       output.push(`${BOX.VERTICAL}  ${colorize('Risk:', COLORS.GRAY)} ${risk}`)
 
@@ -319,9 +324,11 @@ export function formatVerbose(results, stats) {
     output.push(`${BOX.VERTICAL}`)
 
     // File footer
-    const issueCount = result.findings.length
+    const findingCount = result.findings.length
     output.push(
-      `${BOX.BOTTOM_LEFT}${BOX.HORIZONTAL} ${issueCount} issue${issueCount !== 1 ? 's' : ''} found`
+      `${BOX.BOTTOM_LEFT}${BOX.HORIZONTAL} ${findingCount} finding${
+        findingCount !== 1 ? 's' : ''
+      } found`
     )
 
     // Add spacing between files (but not after the last one)
@@ -339,8 +346,8 @@ export function formatVerbose(results, stats) {
     }`
   )
   output.push(boxLine(`Files Scanned:      ${stats.totalFiles}`, 50))
-  output.push(boxLine(`Files with Issues:  ${stats.filesWithIssues}`, 50))
-  output.push(boxLine(`Total Issues:       ${stats.totalIssues}`, 50))
+  output.push(boxLine(`Files with findings: ${stats.filesWithIssues}`, 50))
+  output.push(boxLine(`Total findings:      ${stats.totalIssues}`, 50))
   output.push(boxLine(`Critical (bidi):    ${stats.criticalCount ?? 0}`, 50))
   output.push(boxLine(`High:               ${stats.highCount ?? 0}`, 50))
   output.push(boxLine(`Low (extended):     ${stats.lowCount ?? 0}`, 50))
@@ -349,15 +356,14 @@ export function formatVerbose(results, stats) {
 
   // Final message
   output.push(
-    colorize('[FAILED]', COLORS.RED + COLORS.BOLD) +
-      ' Security issues detected. Please review and fix.'
+    colorize('[REVIEW]', COLORS.YELLOW + COLORS.BOLD) + ' Review each Unicode match in context.'
   )
 
   return output.join('\n')
 }
 
 /**
- * Format success message (no issues found)
+ * Format success message for a scan with no matches
  * @param {Object} stats - Statistics object
  * @param {boolean} verbose - Whether verbose mode is enabled
  * @returns {string}
@@ -371,7 +377,9 @@ export function formatSuccess(stats, verbose = false) {
     output.push('')
     output.push(`Scanning ${stats.totalFiles} files...`)
     output.push('')
-    output.push(colorize('[PASSED]', COLORS.GREEN + COLORS.BOLD) + ' No security issues detected')
+    output.push(
+      colorize('[PASSED]', COLORS.GREEN + COLORS.BOLD) + ' No matching Unicode characters found'
+    )
     output.push('')
 
     // Summary box (width 50 means 48 chars between corners. " SCAN SUMMARY " = 14 chars, so 48 - 14 = 34, split as 17 + 17)
@@ -381,14 +389,14 @@ export function formatSuccess(stats, verbose = false) {
       }`
     )
     output.push(boxLine(`Files Scanned:      ${stats.totalFiles}`, 50))
-    output.push(boxLine(`Files with Issues:  0`, 50))
-    output.push(boxLine(`Total Issues:       0`, 50))
+    output.push(boxLine('Files with findings: 0', 50))
+    output.push(boxLine('Total findings:      0', 50))
     output.push(boxFooter(50))
   } else {
     // Minimal success format
     output.push(boxHeader('Anti-Trojan Source Scanner', 50))
     output.push('')
-    output.push(colorize('✓', COLORS.GREEN) + ' No security issues detected')
+    output.push(colorize('✓', COLORS.GREEN) + ' No matching Unicode characters found')
     output.push('')
     output.push(
       `${BOX.BOTTOM_LEFT}${BOX.HORIZONTAL} ${stats.totalFiles} file${
