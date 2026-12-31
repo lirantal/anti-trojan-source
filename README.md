@@ -136,6 +136,14 @@ npx anti-trojan-source --files='src/**/*.js'
 
 `--file` and `-f` are accepted as aliases of `--files`.
 
+Repeat `--files` to scan multiple globs in one run. To exclude files, add a quoted pattern starting with `!` after the inclusion patterns it should apply to:
+
+```bash
+npx anti-trojan-source --files='src/**/*' --files='docs/**/*' --files='!docs/unicode-examples.md'
+```
+
+Use exclusions for files you intend to skip entirely, such as a document that deliberately contains Unicode control characters. If you supply positional file paths, the CLI scans those paths directly and ignores glob patterns.
+
 If it doesn't find anything it will return with a 0 exit code and print to stdout:
 
 ```
