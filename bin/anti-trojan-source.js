@@ -24,7 +24,7 @@ const cli = meow(
 
 	Options
 	  --help                  Show help
-	  --files, --file, -f     File pattern of files to check.
+	  --files, --file, -f     File glob to scan. Repeat for more patterns. Prefix a glob with ! to exclude matches.
 	  --verbose, -v           Show detailed information about detected characters
 	  --json, -j              Output results in JSON format
 	  --extended              Also flag homoglyphs and extra invisible letters (low severity)
@@ -32,6 +32,7 @@ const cli = meow(
 
 	Examples
 	  $ anti-trojan-source --files='**/*.js'
+	  $ anti-trojan-source --files='**/*' --files='!docs/unicode-examples.md'
 	  $ anti-trojan-source --files='**/*.js' --verbose
 	  $ anti-trojan-source --files='**/*.js' --json
 	  $ anti-trojan-source --files='**/*.js' --extended
@@ -42,6 +43,7 @@ const cli = meow(
     flags: {
       files: {
         type: 'string',
+        isMultiple: true,
         alias: ['f', 'file']
       },
       verbose: {
@@ -67,20 +69,21 @@ const cli = meow(
 )
 
 const extendedScan = Boolean(cli.flags.extended || cli.flags.all)
+const filePatterns = cli.flags.files.filter(Boolean)
 
 const rl = readline.createInterface({
   input: process.stdin
 })
 
-if (cli.input?.length > 0 || (cli.flags.hasOwnProperty('files') && cli.flags.files !== '')) {
-  handleCliFlags({ filesList: cli.input, flags: cli.flags })
+if (cli.input?.length > 0 || filePatterns.length > 0) {
+  handleCliFlags({ filesList: cli.input, filePatterns, flags: cli.flags })
   releaseStdin()
 } else {
   // this should be a debug() use case: console.log('[waiting to process input from STDIN...]')
   handleStdin()
 }
 
-async function handleCliFlags({ filesList, flags }) {
+async function handleCliFlags({ filesList, filePatterns, flags }) {
   let filePaths = []
 
   if (filesList && filesList.length > 0) {
@@ -89,7 +92,7 @@ async function handleCliFlags({ filesList, flags }) {
     filePaths = filesList
   } else {
     // otherwise, fall back to processing any file matching patterns
-    filePaths = await globby(flags.files)
+    filePaths = await globby(filePatterns)
   }
 
   // Always get detailed results for proper formatting (even in minimal mode)
